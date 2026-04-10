@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Permisos de Profesores</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f4f4f4;
+            padding: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #fff;
+        }
+        th, td {
+            padding: 10px;
+            border: 1px solid #ccc;
+            text-align: center;
+        }
+        th {
+            background: #333;
+            color: white;
+        }
+        button {
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+        .activo {
+            background: green;
+            color: white;
+        }
+        .inactivo {
+            background: red;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Gestión de Permisos de Profesores</h2>
+
+<table id="tablaProfesores">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Ver Notas</th>
+            <th>Editar Notas</th>
+            <th>Eliminar Notas</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<script>
+    const profesores = [
+        { id: 1, nombre: "Juan Pérez", ver: true, editar: false, eliminar: false },
+        { id: 2, nombre: "María López", ver: true, editar: true, eliminar: false },
+        { id: 3, nombre: "Carlos Díaz", ver: true, editar: true, eliminar: true }
+    ];
+
+    function renderTabla() {
+        const tbody = document.querySelector("#tablaProfesores tbody");
+        tbody.innerHTML = "";
+
+        profesores.forEach((prof, index) => {
+            const fila = document.createElement("tr");
+
+            fila.innerHTML = `
+                <td>${prof.id}</td>
+                <td>${prof.nombre}</td>
+                <td>${botonPermiso(index, 'ver')}</td>
+                <td>${botonPermiso(index, 'editar')}</td>
+                <td>${botonPermiso(index, 'eliminar')}</td>
+            `;
+
+            tbody.appendChild(fila);
+        });
+    }
+
+    function botonPermiso(index, tipo) {
+        const estado = profesores[index][tipo];
+        const clase = estado ? "activo" : "inactivo";
+        const texto = estado ? "Sí" : "No";
+
+        return `<button class="${clase}" onclick="cambiarPermiso(${index}, '${tipo}')">${texto}</button>`;
+    }
+
+    function cambiarPermiso(index, tipo) {
+        profesores[index][tipo] = !profesores[index][tipo];
+        renderTabla();
+    }
+
+    renderTabla();
+</script>
+
+</body>
+</html>
