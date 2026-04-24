@@ -64,6 +64,7 @@ function showScreen(name, el, title) {
   if (name === 'todos-permisos') renderTabla();
   if (name === 'dashboard') { actualizarEstadisticas(); renderTablaDashboard(); }
   if (name === 'permisos-hoy') renderTablaHoy();
+  if (name === 'nuevo-alumno') renderTablaAlumnos();
 }
 
 // ---- ESTADÍSTICAS ----
@@ -192,9 +193,29 @@ function showDetail(i) {
     <div class="detail-row"><div class="detail-key">Estado</div><div class="detail-val">${badgeHtml(p.estado)}</div></div>
   `;
 
+  // Configurar el selector de estado según el estado actual
+  document.getElementById('det-estado').value = p.estado;
+
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-detalle').classList.add('active');
   document.getElementById('nav-section-title').textContent = 'Detalle del Permiso';
+}
+
+// ---- CAMBIAR ESTADO DEL PERMISO ----
+function cambiarEstadoPermiso() {
+  if (detalleIndex < 0 || detalleIndex >= permisos.length) return;
+  const nuevoEstado = document.getElementById('det-estado').value;
+  permisos[detalleIndex].estado = nuevoEstado;
+  guardarPermisos(permisos);
+  
+  // Actualizar la visualización del badge en el detalle
+  const b = document.getElementById('det-badge');
+  b.className = 'badge ' + (nuevoEstado === 'Aprobado' ? 'approved' : nuevoEstado === 'Pendiente' ? 'pending' : 'rejected');
+  b.textContent = '● ' + nuevoEstado;
+  
+  // Actualizar las estadísticas
+  actualizarEstadisticas();
+  actualizarBadgeHoy();
 }
 
 function volverDesdeDetalle() {
@@ -202,13 +223,15 @@ function volverDesdeDetalle() {
     'dashboard':       'Dashboard',
     'permisos-hoy':    'Permisos de Hoy',
     'nuevo-permiso':   'Nuevo Permiso',
-    'todos-permisos':  'Todos los Permisos'
+    'todos-permisos':  'Todos los Permisos',
+    'nuevo-alumno':    'Agregar Alumno'
   };
   const sideMap = {
     'dashboard':       0,
     'permisos-hoy':    1,
     'nuevo-permiso':   2,
     'todos-permisos':  3,
+    'nuevo-alumno':    4,
   };
 
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -226,13 +249,17 @@ function volverDesdeDetalle() {
   if (anteriorScreen === 'todos-permisos') { renderTabla(); }
 }
 
-// ---- BUSCAR POR DNI ----
+// ---- BUSCAR POR DNI O NOMBRE ----
 function onDniInput(val) {
   const ac = document.getElementById('autocomplete');
   if (val.length < 2) { ac.style.display = 'none'; return; }
+  const searchLower = val.toLowerCase();
   const matches = alumnos.filter(a =>
     a.dni.includes(val) ||
-    (a.ape + ' ' + a.nom).toLowerCase().includes(val.toLowerCase())
+    a.ape.toLowerCase().includes(searchLower) ||
+    a.nom.toLowerCase().includes(searchLower) ||
+    (a.ape + ' ' + a.nom).toLowerCase().includes(searchLower) ||
+    (a.nom + ' ' + a.ape).toLowerCase().includes(searchLower)
   );
   if (!matches.length) { ac.style.display = 'none'; return; }
   ac.innerHTML = matches.map(a => `
@@ -284,20 +311,30 @@ function guardarPermiso() {
   const ape = document.getElementById('f-ape').value.trim();
   const nom = document.getElementById('f-nom').value.trim();
   const fec = document.getElementById('f-fec').value;
+  const dni = document.getElementById('dni-input').value.trim() || '00000000';
+  const grado = document.getElementById('f-gra').value;
+  const sec = document.getElementById('f-sec').value;
 
   if (!ape || !nom || !mot || !pro || !fec) {
     alert('Por favor complete todos los campos obligatorios (*)');
     return;
   }
 
+  // Si el alumno no existe, agregarlo automáticamente
+  if (!alumnos.some(a => a.dni === dni)) {
+    const nuevoAlumno = { dni, ape, nom, grado, sec };
+    alumnos.push(nuevoAlumno);
+    guardarAlumnos(alumnos);
+  }
+
   const fechaFmt = fec.split('-').reverse().join('/');
 
   const nuevo = {
     id:     nextId++,
-    dni:    document.getElementById('dni-input').value || '00000000',
+    dni:    dni,
     ape, nom,
-    grado:  document.getElementById('f-gra').value,
-    sec:    document.getElementById('f-sec').value,
+    grado:  grado,
+    sec:    sec,
     motivo: mot,
     fecha:  fechaFmt,
     prof:   pro,
@@ -307,6 +344,8 @@ function guardarPermiso() {
   };
 
   permisos.unshift(nuevo);
+  guardarPermisos(permisos);
+  guardarNextId(nextId);
   actualizarBadgeHoy();
 
   document.getElementById('success-msg').textContent =
@@ -341,9 +380,75 @@ function cancelarEliminar() {
 function ejecutarEliminar() {
   if (detalleIndex < 0 || detalleIndex >= permisos.length) return;
   permisos.splice(detalleIndex, 1);
+  guardarPermisos(permisos);
   detalleIndex = -1;
   document.getElementById('confirm-delete-overlay').style.display = 'none';
   actualizarBadgeHoy();
   actualizarEstadisticas();
   volverDesdeDetalle();
+}
+
+// ---- GESTIÓN DE ALUMNOS ----
+function limpiarFormAlumno() {
+  document.getElementById('al-dni').value = '';
+  document.getElementById('al-ape').value = '';
+  document.getElementById('al-nom').value = '';
+  document.getElementById('al-gra').selectedIndex = 0;
+  document.getElementById('al-sec').selectedIndex = 0;
+}
+
+function guardarAlumno() {
+  const dni = document.getElementById('al-dni').value.trim();
+  const ape = document.getElementById('al-ape').value.trim();
+  const nom = document.getElementById('al-nom').value.trim();
+  const gra = document.getElementById('al-gra').value;
+  const sec = document.getElementById('al-sec').value;
+
+  if (!dni || !ape || !nom || !gra || !sec) {
+    alert('Por favor complete todos los campos obligatorios (*)');
+    return;
+  }
+
+  // Verificar si el DNI ya existe
+  if (alumnos.some(a => a.dni === dni)) {
+    alert('Ya existe un alumno registrado con ese DNI.');
+    return;
+  }
+
+  const nuevoAlumno = { dni, ape, nom, grado: gra, sec };
+  alumnos.push(nuevoAlumno);
+  guardarAlumnos(alumnos);
+
+  document.getElementById('success-msg').textContent =
+    `Alumno ${ape}, ${nom} registrado correctamente.`;
+  document.getElementById('success-overlay').style.display = 'flex';
+
+  limpiarFormAlumno();
+  renderTablaAlumnos();
+}
+
+function renderTablaAlumnos() {
+  const tbody = document.getElementById('tabla-alumnos');
+  if (!tbody) return;
+  if (!alumnos.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:28px;color:var(--text-3)">No hay alumnos registrados</td></tr>';
+    return;
+  }
+  tbody.innerHTML = alumnos.map((a, i) => `
+    <tr>
+      <td class="dni-mono">${a.dni}</td>
+      <td><b>${a.ape}</b></td>
+      <td>${a.nom}</td>
+      <td>${a.grado} ${a.sec}</td>
+      <td><button class="view-btn" style="color:#ef4444;" onclick="eliminarAlumno(${i})">Eliminar</button></td>
+    </tr>`).join('');
+}
+
+function eliminarAlumno(index) {
+  if (!confirm('¿Está seguro de eliminar este alumno? Los permisos registrados no se eliminarán.')) {
+    return;
+  }
+  alumnos.splice(index, 1);
+  guardarAlumnos(alumnos);
+  renderTablaAlumnos();
 }
