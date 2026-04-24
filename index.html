@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PermisosApp — Sistema de Gestión Institucional</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- ================== LOGIN ================== -->
+<div id="screen-login" class="login-bg">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logo-icon">📋</div>
+      <div>
+        <div class="login-logo-text">PermisosApp</div>
+        <div class="login-logo-sub">Sistema de Gestión Institucional</div>
+      </div>
+    </div>
+    <h2 class="login-title">Iniciar sesión</h2>
+    <p class="login-sub">Ingrese sus credenciales para continuar</p>
+    <div class="login-error" id="login-error">Contraseña incorrecta. Intente nuevamente.</div>
+    <div class="form-group">
+      <label class="form-label">Usuario</label>
+      <input class="form-input" id="login-user" type="text" placeholder="admin" value="admin">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input class="form-input" id="login-pass" type="password" placeholder="••••••••">
+    </div>
+    <button class="btn-login" onclick="doLogin()">Ingresar al sistema</button>
+    <div class="login-hint">Contraseña por defecto: <code>admin123</code></div>
+  </div>
+</div>
+
+<!-- ================== APP ================== -->
+<div id="screen-app" class="app-shell" style="display:none;">
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="nav-logo">
+      <div class="nav-logo-box">📋</div>
+      <span class="nav-logo-name">PermisosApp</span>
+    </div>
+    <div class="nav-divider"></div>
+    <span class="nav-title" id="nav-section-title">Dashboard</span>
+    <div class="nav-spacer"></div>
+    <div class="nav-badge">Administrador</div>
+    <button class="nav-btn" onclick="doLogout()">Cerrar sesión</button>
+  </nav>
+
+  <!-- BODY -->
+  <div class="app-body">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-section">Principal</div>
+      <div class="sidebar-item active" onclick="showScreen('dashboard', this, 'Dashboard')">
+        <span class="sidebar-icon">▦</span> Dashboard
+      </div>
+      <div class="sidebar-item" onclick="showScreen('permisos-hoy', this, 'Permisos de Hoy')">
+        <span class="sidebar-icon">📅</span> Permisos de Hoy
+        <span class="sidebar-badge" id="badge-hoy">3</span>
+      </div>
+      <div class="sidebar-section">Gestión</div>
+      <div class="sidebar-item" onclick="showScreen('nuevo-permiso', this, 'Nuevo Permiso')">
+        <span class="sidebar-icon">＋</span> Nuevo Permiso
+      </div>
+      <div class="sidebar-item" onclick="showScreen('todos-permisos', this, 'Todos los Permisos')">
+        <span class="sidebar-icon">☰</span> Todos los Permisos
+      </div>
+    </aside>
+
+    <!-- CONTENT -->
+    <main class="content">
+
+      <!-- DASHBOARD -->
+      <div id="screen-dashboard" class="screen active">
+        <div class="page-header">
+          <div class="page-title">Dashboard</div>
+          <div class="page-sub">Resumen general del sistema de permisos</div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card blue">
+            <div class="stat-label">Total de permisos</div>
+            <div class="stat-value" id="stat-total">0</div>
+            <div class="stat-delta">Este mes</div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-label">Aprobados</div>
+            <div class="stat-value" id="stat-aprobados">0</div>
+            <div class="stat-delta" id="stat-pct">0%</div>
+          </div>
+          <div class="stat-card amber">
+            <div class="stat-label">Pendientes</div>
+            <div class="stat-value" id="stat-pendientes">0</div>
+            <div class="stat-delta">En revisión</div>
+          </div>
+          <div class="stat-card red">
+            <div class="stat-label">Denegados</div>
+            <div class="stat-value" id="stat-denegados">0</div>
+            <div class="stat-delta">Este mes</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Permisos recientes</div>
+            <button class="btn btn-navy btn-sm" onclick="showScreen('nuevo-permiso', document.querySelectorAll('.sidebar-item')[2], 'Nuevo Permiso')">+ Nuevo permiso</button>
+          </div>
+          <div class="card-body">
+            <table>
+              <thead><tr>
+                <th>Alumno</th><th>Grado / Sección</th><th>Motivo</th><th>Fecha</th><th>Estado</th><th></th>
+              </tr></thead>
+              <tbody id="tabla-dashboard"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PERMISOS HOY -->
+      <div id="screen-permisos-hoy" class="screen">
+        <div class="page-header" style="display:flex;align-items:center;gap:12px;">
+          <div style="flex:1">
+            <div class="page-title">Permisos de Hoy</div>
+            <div class="page-sub" id="fecha-hoy-label"></div>
+          </div>
+          <button class="btn btn-navy" onclick="showScreen('nuevo-permiso', document.querySelectorAll('.sidebar-item')[2], 'Nuevo Permiso')">+ Nuevo Permiso</button>
+        </div>
+        <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);">
+          <div class="stat-card blue"><div class="stat-label">Permisos hoy</div><div class="stat-value" id="stat-hoy-total">0</div></div>
+          <div class="stat-card green"><div class="stat-label">Aprobados</div><div class="stat-value" id="stat-hoy-ap">0</div></div>
+          <div class="stat-card amber"><div class="stat-label">Pendientes</div><div class="stat-value" id="stat-hoy-pen">0</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Registro del día</div></div>
+          <div class="card-body">
+            <table>
+              <thead><tr>
+                <th>Hora</th><th>Alumno</th><th>Grado/Sec.</th><th>Motivo</th><th>Profesor</th><th>Estado</th><th></th>
+              </tr></thead>
+              <tbody id="tabla-hoy"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- NUEVO PERMISO -->
+      <div id="screen-nuevo-permiso" class="screen">
+        <div class="page-header">
+          <div class="page-title">Nuevo Permiso</div>
+          <div class="page-sub">Complete los datos para registrar un permiso de salida</div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-header"><div class="card-title">🔍 Buscar alumno por DNI</div></div>
+          <div class="card-body" style="padding:20px;">
+            <div class="form-grid form-grid-2" style="align-items:end;">
+              <div>
+                <label class="form-label">DNI del alumno</label>
+                <div class="form-input-wrap" style="position:relative">
+                  <input class="form-input" id="dni-input" type="text" placeholder="Ingrese DNI o nombre..." oninput="onDniInput(this.value)" style="padding-right:40px;">
+                  <span class="form-input-icon" onclick="buscarDni()">🔎</span>
+                  <div id="autocomplete" class="autocomplete-box" style="display:none;"></div>
+                </div>
+                <div class="form-hint">Escriba el DNI o apellido del alumno</div>
+              </div>
+              <div id="info-alumno" style="display:none;">
+                <div class="info-box">
+                  <div class="info-box-title">✓ Alumno encontrado</div>
+                  <div class="info-grid">
+                    <div class="info-row"><span class="info-key">Apellidos:</span><br><span class="info-val" id="inf-ape">—</span></div>
+                    <div class="info-row"><span class="info-key">Nombres:</span><br><span class="info-val" id="inf-nom">—</span></div>
+                    <div class="info-row"><span class="info-key">Grado:</span><br><span class="info-val" id="inf-gra">—</span></div>
+                    <div class="info-row"><span class="info-key">Sección:</span><br><span class="info-val" id="inf-sec">—</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">📝 Datos del permiso</div></div>
+          <div class="card-body" style="padding:20px;">
+            <div class="form-grid" style="gap:18px;">
+              <div class="form-grid form-grid-4" style="gap:12px;">
+                <div style="grid-column:span 2">
+                  <label class="form-label">Apellidos *</label>
+                  <input class="form-input" id="f-ape" type="text" placeholder="Apellidos del alumno">
+                </div>
+                <div style="grid-column:span 2">
+                  <label class="form-label">Nombres *</label>
+                  <input class="form-input" id="f-nom" type="text" placeholder="Nombres del alumno">
+                </div>
+                <div>
+                  <label class="form-label">Fecha *</label>
+                  <input class="form-input" id="f-fec" type="date">
+                </div>
+                <div>
+                  <label class="form-label">Grado *</label>
+                  <select class="form-select" id="f-gra">
+                    <option>1°</option><option>2°</option><option>3°</option><option>4°</option><option>5°</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label">Sección *</label>
+                  <select class="form-select" id="f-sec">
+                    <option>A</option><option>B</option><option>C</option><option>D</option>
+                  </select>
+                </div>
+                <div></div>
+              </div>
+              <div class="form-grid form-grid-2">
+                <div>
+                  <label class="form-label">Motivo *</label>
+                  <input class="form-input" id="f-mot" list="lista-motivos" placeholder="Seleccione o escriba un motivo...">
+                  <datalist id="lista-motivos">
+                    <option>Cita médica</option>
+                    <option>Control médico</option>
+                    <option>Consulta médica</option>
+                    <option>Emergencia familiar</option>
+                    <option>Trámite familiar</option>
+                    <option>Viaje familiar</option>
+                    <option>Otro</option>
+                  </datalist>
+                </div>
+                <div>
+                  <label class="form-label">Profesor responsable *</label>
+                  <input class="form-input" id="f-pro" list="lista-profesores" placeholder="Seleccione o escriba el profesor...">
+                  <datalist id="lista-profesores">
+                    <option>Prof. Salas</option>
+                    <option>Prof. Luna</option>
+                    <option>Prof. Cruz</option>
+                    <option>Prof. Mendoza</option>
+                    <option>Prof. Vargas</option>
+                  </datalist>
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Descripción <span class="form-label-opt">(opcional)</span></label>
+                <textarea class="form-textarea" id="f-desc" placeholder="Información adicional sobre el permiso..."></textarea>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-outline" onclick="limpiarForm()">Limpiar</button>
+                <button class="btn btn-navy" onclick="guardarPermiso()">✓ Registrar permiso</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TODOS LOS PERMISOS -->
+      <div id="screen-todos-permisos" class="screen">
+        <div class="page-header" style="display:flex;align-items:center;gap:12px;">
+          <div style="flex:1">
+            <div class="page-title">Todos los Permisos</div>
+            <div class="page-sub">Historial completo de permisos registrados</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <select class="form-select" style="width:auto;padding:8px 30px 8px 12px;font-size:13px;" id="filter-estado" onchange="renderTabla()">
+              <option value="">Todos los estados</option>
+              <option>Aprobado</option><option>Pendiente</option><option>Denegado</option>
+            </select>
+            <button class="btn btn-navy" onclick="showScreen('nuevo-permiso', document.querySelectorAll('.sidebar-item')[2], 'Nuevo Permiso')">+ Nuevo</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <table>
+              <thead><tr>
+                <th>DNI</th><th>Apellidos y nombres</th><th>Grado/Sec.</th><th>Motivo</th><th>Fecha</th><th>Profesor</th><th>Estado</th><th></th>
+              </tr></thead>
+              <tbody id="tabla-todos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- DETALLE -->
+      <div id="screen-detalle" class="screen">
+        <div class="page-header" style="display:flex;align-items:center;gap:12px;">
+          <button class="btn btn-outline btn-sm" onclick="volverDesdeDetalle()">← Volver</button>
+          <div>
+            <div class="page-title">Detalle del Permiso</div>
+            <div class="page-sub">Información completa del registro</div>
+          </div>
+        </div>
+        <div class="card" style="max-width:680px;">
+          <div class="card-header">
+            <div class="card-title" id="det-titulo">—</div>
+            <span id="det-badge" class="badge"></span>
+          </div>
+          <div class="card-body" style="padding:20px 24px;" id="det-body"></div>
+          <div style="padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;">
+            <button class="btn btn-danger" id="btn-eliminar" onclick="confirmarEliminar()">🗑 Eliminar permiso</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <span>PermisosApp © 2026</span>
+    <span>•</span>
+    <span>Sistema de Gestión de Permisos</span>
+    <div class="footer-spacer"></div>
+    <span id="footer-date"></span>
+  </footer>
+</div>
+
+<!-- SUCCESS OVERLAY -->
+<div class="success-overlay" id="success-overlay">
+  <div class="success-card">
+    <div class="success-icon">✅</div>
+    <div class="success-title">Permiso registrado</div>
+    <div class="success-sub" id="success-msg">El permiso ha sido guardado correctamente.</div>
+    <button class="btn btn-navy" style="width:100%;margin-top:8px;" onclick="closeSuccess()">Aceptar</button>
+  </div>
+</div>
+
+<!-- CONFIRM DELETE OVERLAY -->
+<div class="success-overlay" id="confirm-delete-overlay">
+  <div class="success-card">
+    <div class="success-icon">⚠️</div>
+    <div class="success-title">¿Eliminar permiso?</div>
+    <div class="success-sub">Esta acción no se puede deshacer.</div>
+    <div style="display:flex;gap:10px;margin-top:12px;">
+      <button class="btn btn-outline" style="flex:1;" onclick="cancelarEliminar()">Cancelar</button>
+      <button class="btn btn-danger" style="flex:1;" onclick="ejecutarEliminar()">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
