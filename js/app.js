@@ -208,6 +208,14 @@ function cambiarEstadoPermiso() {
   permisos[detalleIndex].estado = nuevoEstado;
   guardarPermisos(permisos);
   
+  // Intentar actualizar en backend si está disponible
+  if (useBackend) {
+    const permiso = permisos[detalleIndex];
+    apiActualizarEstado(permiso.id, nuevoEstado).then(success => {
+      if (!success) console.warn('No se pudo actualizar estado en backend');
+    });
+  }
+  
   // Actualizar la visualización del badge en el detalle
   const b = document.getElementById('det-badge');
   b.className = 'badge ' + (nuevoEstado === 'Aprobado' ? 'approved' : nuevoEstado === 'Pendiente' ? 'pending' : 'rejected');
@@ -346,6 +354,14 @@ function guardarPermiso() {
   permisos.unshift(nuevo);
   guardarPermisos(permisos);
   guardarNextId(nextId);
+  
+  // Intentar guardar en backend si está disponible
+  if (useBackend) {
+    apiCrearPermiso(nuevo).then(success => {
+      if (!success) console.warn('No se pudo guardar en backend');
+    });
+  }
+  
   actualizarBadgeHoy();
 
   document.getElementById('success-msg').textContent =
@@ -379,6 +395,16 @@ function cancelarEliminar() {
 
 function ejecutarEliminar() {
   if (detalleIndex < 0 || detalleIndex >= permisos.length) return;
+  
+  const permisoAEliminar = permisos[detalleIndex];
+  
+  // Intentar eliminar en backend si está disponible
+  if (useBackend && permisoAEliminar.id) {
+    apiEliminarPermiso(permisoAEliminar.id).then(success => {
+      if (!success) console.warn('No se pudo eliminar en backend');
+    });
+  }
+  
   permisos.splice(detalleIndex, 1);
   guardarPermisos(permisos);
   detalleIndex = -1;
@@ -386,6 +412,125 @@ function ejecutarEliminar() {
   actualizarBadgeHoy();
   actualizarEstadisticas();
   volverDesdeDetalle();
+}
+
+// ---- EDITAR PERMISO ----
+let editMode = false;
+let datosOriginales = {};
+
+function habilitarEdicion() {
+  if (detalleIndex < 0 || detalleIndex >= permisos.length) return;
+  
+  const p = permisos[detalleIndex];
+  editMode = true;
+  datosOriginales = { ...p };
+  
+  // Cambiar el contenido a campos editables
+  document.getElementById('det-body').innerHTML = `
+    <div class="form-group" style="margin-bottom:12px;">
+      <label class="form-label">DNI</label>
+      <input class="form-input" id="edit-dni" value="${p.dni}" style="font-family:var(--mono)">
+    </div>
+    <div class="form-group" style="margin-bottom:12px;">
+      <label class="form-label">Apellidos *</label>
+      <input class="form-input" id="edit-ape" value="${p.ape}" required>
+    </div>
+    <div class="form-group" style="margin-bottom:12px;">
+      <label class="form-label">Nombres *</label>
+      <input class="form-input" id="edit-nom" value="${p.nom}" required>
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:12px;">
+      <div class="form-group" style="flex:1;">
+        <label class="form-label">Grado</label>
+        <select class="form-select" id="edit-gra">
+          <option value="1°" ${p.grado === '1°' ? 'selected' : ''}>1°</option>
+          <option value="2°" ${p.grado === '2°' ? 'selected' : ''}>2°</option>
+          <option value="3°" ${p.grado === '3°' ? 'selected' : ''}>3°</option>
+          <option value="4°" ${p.grado === '4°' ? 'selected' : ''}>4°</option>
+          <option value="5°" ${p.grado === '5°' ? 'selected' : ''}>5°</option>
+        </select>
+      </div>
+      <div class="form-group" style="flex:1;">
+        <label class="form-label">Sección</label>
+        <select class="form-select" id="edit-sec">
+          <option value="A" ${p.sec === 'A' ? 'selected' : ''}>A</option>
+          <option value="B" ${p.sec === 'B' ? 'selected' : ''}>B</option>
+          <option value="C" ${p.sec === 'C' ? 'selected' : ''}>C</option>
+          <option value="D" ${p.sec === 'D' ? 'selected' : ''}>D</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group" style="margin-bottom:12px;">
+      <label class="form-label">Fecha</label>
+      <input class="form-input" type="date" id="edit-fec" value="${p.fecha.split('/').reverse().join('-')}">
+    </div>
+    <div class="form-group" style="margin-bottom:12px;">
+      <label class="form-label">Motivo *</label>
+      <input class="form-input" id="edit-mot" value="${p.motivo}" required>
+    </div>
+    <div class="form-group" style="margin-bottom:12px;">
+      <label class="form-label">Profesor responsable *</label>
+      <input class="form-input" id="edit-prof" value="${p.prof}" required>
+    </div>
+    <div class="form-group" style="margin-bottom:12px;">
+      <label class="form-label">Descripción</label>
+      <textarea class="form-input" id="edit-desc" rows="3">${p.desc || ''}</textarea>
+    </div>
+  `;
+  
+  // Cambiar botones
+  document.querySelector('#screen-detalle .card-body + div').innerHTML = `
+    <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <button class="btn btn-outline" onclick="cancelarEdicion()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarEdicion()">💾 Guardar cambios</button>
+    </div>
+  `;
+}
+
+function cancelarEdicion() {
+  editMode = false;
+  showDetail(detalleIndex);
+}
+
+function guardarEdicion() {
+  if (detalleIndex < 0 || detalleIndex >= permisos.length) return;
+  
+  const ape = document.getElementById('edit-ape').value.trim();
+  const nom = document.getElementById('edit-nom').value.trim();
+  const mot = document.getElementById('edit-mot').value.trim();
+  const prof = document.getElementById('edit-prof').value.trim();
+  
+  if (!ape || !nom || !mot || !prof) {
+    alert('Por favor complete todos los campos obligatorios (*)');
+    return;
+  }
+  
+  const p = permisos[detalleIndex];
+  p.dni = document.getElementById('edit-dni').value.trim();
+  p.ape = ape;
+  p.nom = nom;
+  p.grado = document.getElementById('edit-gra').value;
+  p.sec = document.getElementById('edit-sec').value;
+  p.fecha = document.getElementById('edit-fec').value.split('-').reverse().join('/');
+  p.motivo = mot;
+  p.prof = prof;
+  p.desc = document.getElementById('edit-desc').value.trim();
+  
+  guardarPermisos(permisos);
+  
+  // Intentar actualizar en backend si está disponible
+  if (useBackend && p.id) {
+    apiActualizarPermiso(p).then(success => {
+      if (!success) console.warn('No se pudo actualizar en backend');
+    });
+  }
+  
+  editMode = false;
+  showDetail(detalleIndex);
+  actualizarEstadisticas();
+  actualizarBadgeHoy();
+  
+  alert('✅ Permiso actualizado correctamente');
 }
 
 // ---- GESTIÓN DE ALUMNOS ----
